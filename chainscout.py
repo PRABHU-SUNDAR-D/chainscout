@@ -94,6 +94,53 @@ def render_html(findings, output):
 <table><thead><tr><th>Severity</th><th>Rule</th><th>Finding</th><th>Location</th><th>Confidence</th><th>Evidence and recommendation</th></tr></thead><tbody>{body}</tbody></table></body></html>"""
     output.parent.mkdir(parents=True,exist_ok=True); output.write_text(doc,encoding="utf-8")
 
+def render_pdf(findings, output, files_scanned=0):
+    """Write a compact, printable PDF report to a path or binary file-like object."""
+    from reportlab.lib import colors
+    from reportlab.lib.enums import TA_CENTER
+    from reportlab.lib.pagesizes import A4, landscape
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, KeepTogether
+    from reportlab.lib.utils import simpleSplit
+
+    close_after = False
+    if isinstance(output, (str, Path)):
+        output = Path(output)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output = str(output)
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(name="SmallCell", parent=styles["BodyText"], fontSize=7, leading=9, spaceAfter=0))
+    styles.add(ParagraphStyle(name="ReportTitle", parent=styles["Title"], alignment=TA_CENTER, fontSize=20, leading=24))
+    doc = SimpleDocTemplate(output, pagesize=landscape(A4), rightMargin=12*mm, leftMargin=12*mm, topMargin=12*mm, bottomMargin=12*mm)
+    story = [Paragraph("ChainScout Security Triage Report", styles["ReportTitle"]), Spacer(1, 5*mm)]
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    story.append(Paragraph(f"Generated: {now} &nbsp; | &nbsp; Files scanned: {files_scanned} &nbsp; | &nbsp; Review candidates: {len(findings)}", styles["BodyText"]))
+    story.append(Spacer(1, 3*mm))
+    story.append(Paragraph("<b>Important:</b> This is automated heuristic triage, not a security audit. Findings may be false positives or missed vulnerabilities. A clean report does not prove the code is secure. Validate every candidate manually.", styles["BodyText"]))
+    story.append(Spacer(1, 4*mm))
+    levels = ("high", "medium", "low", "informational")
+    summary = [["Severity", "Count"]] + [[x.title(), str(sum(f.severity.lower() == x for f in findings))] for x in levels]
+    summary_table = Table(summary, colWidths=[35*mm, 20*mm])
+    summary_table.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.HexColor("#26364a")),("TEXTCOLOR",(0,0),(-1,0),colors.white),("GRID",(0,0),(-1,-1),0.4,colors.grey),("PADDING",(0,0),(-1,-1),5)]))
+    story.append(summary_table)
+    story.append(Spacer(1, 5*mm))
+    data = [[Paragraph(x, styles["SmallCell"]) for x in ["Severity / Rule", "Finding / Location", "Evidence", "Recommendation"]]]
+    for f in findings:
+        esc = lambda value: html.escape(str(value)).replace("\n", "<br/>")
+        data.append([
+            Paragraph(f"<b>{esc(f.severity.upper())}</b><br/>{esc(f.rule_id)}", styles["SmallCell"]),
+            Paragraph(f"<b>{esc(f.title)}</b><br/>{esc(f.file)}:{f.line}<br/>Confidence: {esc(f.confidence)}", styles["SmallCell"]),
+            Paragraph(esc(f.evidence), styles["SmallCell"]),
+            Paragraph(esc(f.recommendation), styles["SmallCell"]),
+        ])
+    if not findings:
+        data.append([Paragraph("No configured patterns matched. This does not mean the project is secure.", styles["SmallCell"]), "", "", ""])
+    table = Table(data, colWidths=[32*mm, 62*mm, 65*mm, 75*mm], repeatRows=1)
+    table.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.HexColor("#26364a")),("TEXTCOLOR",(0,0),(-1,0),colors.white),("GRID",(0,0),(-1,-1),0.35,colors.grey),("VALIGN",(0,0),(-1,-1),"TOP"),("ROWBACKGROUNDS",(0,1),(-1,-1),[colors.whitesmoke,colors.white]),("PADDING",(0,0),(-1,-1),5)]))
+    story.append(table)
+    doc.build(story)
+
 def main():
     ap=argparse.ArgumentParser(description="ChainScout Solidity security triage")
     ap.add_argument("paths",nargs="+"); ap.add_argument("--json",action="store_true")
