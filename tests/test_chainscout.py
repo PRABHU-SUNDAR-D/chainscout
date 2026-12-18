@@ -1,8 +1,9 @@
 import io
 import tempfile
 import unittest
+from unittest.mock import patch, Mock
 from pathlib import Path
-from chainscout import render_html, render_pdf, scan_paths, scan_text
+from chainscout import render_html, render_pdf, run_slither, scan_paths, scan_text
 
 class ScannerTests(unittest.TestCase):
     def test_tx_origin(self):
@@ -37,5 +38,39 @@ class ScannerTests(unittest.TestCase):
         out=io.BytesIO()
         render_pdf([],out,files_scanned=2)
         self.assertTrue(out.getvalue().startswith(b"%PDF-"))
+
+
+class SlitherIntegrationTests(unittest.TestCase):
+    @patch("chainscout.shutil.which", return_value="/usr/bin/slither")
+    @patch("chainscout.subprocess.run")
+    def test_maps_slither_detector_to_finding(self, run, which):
+        run.return_value = Mock(returncode=1, stdout='{"results":{"detectors":[{"check":"reentrancy-eth","impact":"High","confidence":"Medium","description":"External call before state update","elements":[{"source_mapping":{"filename_relative":"src/Vault.sol","lines":[42]}}]}]}}', stderr="")
+        findings = run_slither([Path("project")])
+        self.assertEqual(1, len(findings))
+        self.assertEqual("SLITHER:reentrancy-eth", findings[0].rule_id)
+        self.assertEqual("high", findings[0].severity)
+        self.assertEqual("src/Vault.sol", findings[0].file)
+        self.assertEqual(42, findings[0].line)
+        self.assertIn("External call", findings[0].evidence)
+
+    @patch("chainscout.shutil.which", return_value=None)
+    def test_missing_slither_has_actionable_error(self, which):
+        with self.assertRaisesRegex(RuntimeError, "pip install slither-analyzer"):
+            run_slither([Path("project")])
+
+    @patch("chainscout.shutil.which", return_value="/usr/bin/slither")
+    @patch("chainscout.subprocess.run")
+    def test_invalid_slither_json_is_reported(self, run, which):
+        run.return_value = Mock(returncode=0, stdout="not-json", stderr="")
+        with self.assertRaisesRegex(RuntimeError, "Invalid Slither JSON"):
+            run_slither([Path("project")])
+
+    @patch("chainscout.shutil.which", return_value="/usr/bin/slither")
+    @patch("chainscout.subprocess.run")
+    def test_slither_execution_error_is_reported(self, run, which):
+        run.return_value = Mock(returncode=2, stdout="", stderr="solc not found")
+        with self.assertRaisesRegex(RuntimeError, "solc not found"):
+            run_slither([Path("project")])
+
 
 if __name__=="__main__": unittest.main()
