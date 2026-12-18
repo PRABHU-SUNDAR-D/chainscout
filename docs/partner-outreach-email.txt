@@ -1,0 +1,15 @@
+Subject: Short demo: Solidity static-analysis workflow
+
+Hi [Name],
+
+I'm building ChainScout, an early-stage Solidity static-analysis triage tool. It combines lightweight source checks with optional Slither integration and produces structured HTML, PDF and JSON candidate reports.
+
+I'm looking for feedback from teams that build or maintain Solidity projects. Would you be open to a 10-minute demonstration using a public training contract? I can show how it flags review candidates, where false positives arise, and how it fits into a pre-audit developer workflow.
+
+To be clear, ChainScout is not an audit, certification, or guarantee of security. I'm looking for tool feedback or a possible workflow partnership, not asking you to trust an automated audit.
+
+Regards,
+[Your name]
+ChainScout
+https://chainscout-7dw9.onrender.com
+https://github.com/PRABHU-SUNDAR-D/chainscout
