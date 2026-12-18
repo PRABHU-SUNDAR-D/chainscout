@@ -1,7 +1,8 @@
+import io
 import tempfile
 import unittest
 from pathlib import Path
-from chainscout import render_html, scan_paths, scan_text
+from chainscout import render_html, render_pdf, scan_paths, scan_text
 
 class ScannerTests(unittest.TestCase):
     def test_tx_origin(self):
@@ -28,5 +29,13 @@ class ScannerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             out=Path(d)/"report.html"; render_html([],out)
             self.assertIn("does not mean the project is secure",out.read_text())
+    def test_pdf_report(self):
+        out=io.BytesIO()
+        render_pdf(scan_text("contract A { tx.origin; }"),out,files_scanned=1)
+        self.assertTrue(out.getvalue().startswith(b"%PDF-"))
+    def test_pdf_empty_report(self):
+        out=io.BytesIO()
+        render_pdf([],out,files_scanned=2)
+        self.assertTrue(out.getvalue().startswith(b"%PDF-"))
 
 if __name__=="__main__": unittest.main()
