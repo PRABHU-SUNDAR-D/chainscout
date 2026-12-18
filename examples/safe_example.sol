@@ -13,10 +13,11 @@ contract SafePatternExample {
         balances[msg.sender] += msg.value;
     }
 
-    function withdraw(uint256 amount) external {
-        require(msg.sender == owner, "not owner");
-        require(balances[msg.sender] >= amount, "insufficient balance");
-        balances[msg.sender] -= amount;
-        payable(msg.sender).transfer(amount);
+    function balanceOf(address account) external view returns (uint256) {
+        return balances[account];
+    }
+
+    function ownerAddress() external view returns (address) {
+        return owner;
     }
 }
