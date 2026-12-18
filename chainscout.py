@@ -61,9 +61,14 @@ def run_slither(targets):
         raise RuntimeError("Slither not installed. Install with: pip install slither-analyzer")
     out=[]
     for target in targets:
-        p=subprocess.run(["slither",str(target),"--json","-"],capture_output=True,text=True,check=False)
+        try:
+            p=subprocess.run(["slither",str(target),"--json","-"],capture_output=True,text=True,check=False,timeout=120)
+        except subprocess.TimeoutExpired as e:
+            raise RuntimeError(f"Slither timed out after 120 seconds for {target}") from e
         if p.returncode not in (0,1) and not p.stdout.strip():
-            raise RuntimeError(f"Slither failed for {target}: {p.stderr.strip() or p.returncode}")
+            raise RuntimeError(f"Slither failed for {target}: {(p.stderr or '').strip()[:1000] or p.returncode}")
+        if len(p.stdout) > 5_000_000:
+            raise RuntimeError(f"Slither output exceeded 5 MB for {target}")
         try: data=json.loads(p.stdout)
         except json.JSONDecodeError as e: raise RuntimeError(f"Invalid Slither JSON for {target}: {e}") from e
         for d in data.get("results",{}).get("detectors",[]):
