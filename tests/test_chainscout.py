@@ -67,6 +67,14 @@ class SlitherIntegrationTests(unittest.TestCase):
 
     @patch("chainscout.shutil.which", return_value="/usr/bin/slither")
     @patch("chainscout.subprocess.run")
+    def test_slither_timeout_is_reported(self, run, which):
+        from subprocess import TimeoutExpired
+        run.side_effect = TimeoutExpired("slither", 120)
+        with self.assertRaisesRegex(RuntimeError, "timed out"):
+            run_slither([Path("project")])
+
+    @patch("chainscout.shutil.which", return_value="/usr/bin/slither")
+    @patch("chainscout.subprocess.run")
     def test_slither_execution_error_is_reported(self, run, which):
         run.return_value = Mock(returncode=2, stdout="", stderr="solc not found")
         with self.assertRaisesRegex(RuntimeError, "solc not found"):
