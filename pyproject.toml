@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chainscout"
+version = "0.2.0"
+description = "Heuristic Solidity security triage with optional Slither integration"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+slither = ["slither-analyzer>=0.10"]
+
+[project.scripts]
+chainscout = "chainscout:main"
+
+[tool.setuptools]
+py-modules = ["chainscout"]
