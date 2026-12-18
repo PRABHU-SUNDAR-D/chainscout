@@ -81,4 +81,18 @@ class SlitherIntegrationTests(unittest.TestCase):
             run_slither([Path("project")])
 
 
+
+class FixtureRegressionTests(unittest.TestCase):
+    def test_intentionally_risky_fixture_triggers_expected_candidates(self):
+        root = Path(__file__).resolve().parents[1]
+        source = (root / "examples" / "intentionally_risky.sol").read_text(encoding="utf-8")
+        ids = {finding.rule_id for finding in scan_text(source, "examples/intentionally_risky.sol")}
+        self.assertTrue({"CS001", "CS003", "CS004"}.issubset(ids))
+
+    def test_safe_pattern_fixture_has_no_configured_matches(self):
+        root = Path(__file__).resolve().parents[1]
+        source = (root / "examples" / "safe_example.sol").read_text(encoding="utf-8")
+        self.assertEqual([], scan_text(source, "examples/safe_example.sol"))
+
+
 if __name__=="__main__": unittest.main()
